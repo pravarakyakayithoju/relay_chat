@@ -62,9 +62,19 @@ other app) instead of Relay. Run against the correct port, nothing failed.
 The run also reported that requests were served by two different API instances, which
 shows load balancing across instances.
 
+## Continuous integration
+
+GitHub Actions (`.github/workflows/ci.yml`) runs on every push to `main` and on pull
+requests. Runs #1 to #7 passed. It runs three jobs:
+
+- `check`: typecheck, unit tests, and the web app build.
+- `migrations`: applies every migration to an empty Postgres 16, twice, to prove the
+  migration runner is idempotent.
+- `end-to-end`: starts the whole system with `docker compose up --build -d` and runs the
+  17-check smoke test against it.
+
 ## Not yet verified
 
 - Load and throughput: no k6 run yet. Add the measured numbers to `docs/benchmarks.md`.
-- GitHub Actions workflow: confirm a green run after pushing.
 - Kubernetes manifests and the Prometheus/Grafana stack have not been run end to end.
 - Unit tests (`npm test`): re-run on this machine and record the count here.
