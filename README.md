@@ -160,6 +160,9 @@ instances behind Nginx):
   message length validation, @mention notification through the outbox, Kafka and a
   worker, and search indexing.
 - Requests were served by two different API instances, confirming load balancing.
+- GitHub Actions CI passes on every push: typecheck, unit tests, web build, migrations
+  applied twice to a real Postgres (idempotent), and the full Docker Compose stack
+  driven by the 17-check smoke test.
 - Earlier, in a sandbox with real PostgreSQL 16 and Redis 7: all four migrations
   apply cleanly, including converting a populated `messages` table to partitions,
   and with every Kafka event deliberately delivered twice there was exactly one
@@ -169,8 +172,7 @@ instances behind Nginx):
 
 - No load test has been run. [docs/benchmarks.md](docs/benchmarks.md) is an empty
   log for numbers measured on your own machine.
-- The GitHub Actions workflow, the Kubernetes manifests and the Prometheus/Grafana
-  setup have not been run end to end.
+- The Kubernetes manifests and the Prometheus/Grafana setup have not been run end to end.
 
 ## Known limits
 
