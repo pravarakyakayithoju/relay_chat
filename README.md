@@ -35,7 +35,7 @@ flowchart LR
 ```
 
 | Service | Folder | Job | State |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | API | `apps/api` | REST: auth, workspaces, channels, messages, search | Stateless |
 | Gateway | `apps/gateway` | Holds WebSocket connections, fans out events | Connections in memory |
 | Workers | `apps/workers` | Outbox relay and Kafka consumers | Stateless |
@@ -47,19 +47,23 @@ The life of one message, end to end, is in [docs/architecture.md](docs/architect
 ## Run it
 
 You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) and
-[Node.js 22+](https://nodejs.org).
+[Node.js 22+](https://nodejs.org/).
 
-```bash
-docker compose up --build -d      # first build takes a few minutes
+```
+docker compose up --build -d      # first build takes several minutes
 ```
 
 Open **http://localhost:8080**, create an account, create a workspace, and open
 a second browser (or a private window) to sign up a second user and join with
 the invite code shown in the sidebar.
 
+**Port 8080 already in use?** Change the left number of `"8080:80"` in the `nginx`
+service of `docker-compose.yml` (for example `"8090:80"`), then run the smoke test
+against the new address (`BASE_URL=http://localhost:8090 npm run smoke`).
+
 Check that everything works:
 
-```bash
+```
 npm install
 npm run smoke                     # 17 end-to-end checks against the running stack
 ```
@@ -70,7 +74,7 @@ Stop it with `docker compose down` (add `-v` to delete the data too).
 
 Run only the databases in Docker and the code on your machine:
 
-```bash
+```
 npm install
 npm run deps:up                   # Postgres, Redis, Redpanda
 npm run migrate
@@ -80,12 +84,12 @@ npm run dev                       # api, gateway, workers and web, restarting on
 Then open http://localhost:5173.
 
 | Command | What it does |
-|---|---|
+| --- | --- |
 | `npm run dev` | All four apps with reload |
 | `npm test` | Unit tests |
 | `npm run typecheck` | TypeScript check of every package |
 | `npm run migrate` | Apply database migrations |
-| `npm run smoke` | End-to-end test against a running stack |
+| `npm run smoke` | End-to-end test against a running stack (`BASE_URL` selects the address) |
 | `docker compose --profile monitoring up -d` | Prometheus (`:9090`) and Grafana (`:3001`) |
 
 If something does not start, see [docs/runbook.md](docs/runbook.md).
@@ -96,7 +100,7 @@ Each phase is one scaling problem. Each document explains what breaks, the fix,
 the trade-off, how to see it yourself, and questions an interviewer could ask.
 
 | # | Phase | Problem | Solution in this repo |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | [Monolith](docs/phases/01-monolith.md) | Build a correct product first | Data model, REST API, JWT auth, cursor pagination |
 | 2 | [Real-time](docs/phases/02-realtime.md) | Users should not have to refresh | WebSocket gateway, heartbeats, reconnect with backoff |
 | 3 | [Multiple servers](docs/phases/03-multiple-servers.md) | Users on different servers cannot see each other | Redis pub/sub fan-out, shared presence |
@@ -111,6 +115,7 @@ More documentation:
 - [Architecture](docs/architecture.md): components, message flow, failure modes
 - [API reference](docs/api.md): every REST endpoint and WebSocket event
 - [Design decisions](docs/decisions.md): why each technology and pattern was chosen, and what was rejected
+- [Verification report](docs/verification-report.md): what was run, on what, and the result
 - [Load testing](loadtests/README.md) and [benchmark log](docs/benchmarks.md)
 - [Runbook](docs/runbook.md): running, debugging, troubleshooting
 
@@ -140,34 +145,32 @@ k6, GitHub Actions.
 
 ## What has been tested, and what has not
 
-Being exact about this matters more than looking finished.
+Being exact about this matters more than looking finished. Full details are in
+[docs/verification-report.md](docs/verification-report.md).
 
-**Tested** (before this repository was published, in a sandbox with real
-PostgreSQL 16 and Redis 7):
+**Tested on a real stack** (`docker compose up --build -d` on Windows with Docker
+Desktop: PostgreSQL 16, Redis 7, Redpanda, Node 22 images, two API and two gateway
+instances behind Nginx):
 
-- All four migrations apply cleanly, including converting a populated
-  `messages` table to partitions, and re-running the migrator is a no-op.
-- The API, two gateways and the workers were run together behind a
-  round-robin proxy, and the smoke test passed all 17 checks.
-- The web app was driven in a headless browser as two users: signup, invite,
-  live messages, typing, presence, unread markers, mentions, search, reload.
-- With every Kafka event deliberately delivered twice, there was exactly one
+- All services start and report healthy; the migration container runs and exits cleanly.
+- The end-to-end smoke test passes all 17 checks: authentication, sign-up, duplicate
+  and wrong-password handling, workspace creation and invite join, private-channel
+  access control, WebSocket connection and presence, message send, idempotent
+  retries (same `clientMessageId` creates one message), real-time delivery, history,
+  message length validation, @mention notification through the outbox, Kafka and a
+  worker, and search indexing.
+- Requests were served by two different API instances, confirming load balancing.
+- Earlier, in a sandbox with real PostgreSQL 16 and Redis 7: all four migrations
+  apply cleanly, including converting a populated `messages` table to partitions,
+  and with every Kafka event deliberately delivered twice there was exactly one
   notification and one search row per message (the consumers are idempotent).
-- 28 unit tests pass.
 
-**Not yet tested**, because that sandbox could not download npm packages or run
-Docker:
+**Not yet tested:**
 
-- The run above used small local stand-ins for Express, `pg`, `ioredis`,
-  `kafkajs`, `jsonwebtoken`, `bcryptjs`, `pino` and `prom-client`. The code is
-  written against the real libraries' documented APIs, but the first
-  `npm install` + `docker compose up` on a real machine is the first time they
-  meet. Expect that a small fix or two may be needed.
-- `docker-compose.yml`, the Dockerfiles, `nginx.conf`, the Prometheus/Grafana
-  setup, the GitHub Actions workflow, the k6 scripts and the Kubernetes
-  manifests have been written carefully but never executed.
-- No load test has been run. [docs/benchmarks.md](docs/benchmarks.md) is an
-  empty log for numbers measured on your own machine.
+- No load test has been run. [docs/benchmarks.md](docs/benchmarks.md) is an empty
+  log for numbers measured on your own machine.
+- The GitHub Actions workflow, the Kubernetes manifests and the Prometheus/Grafana
+  setup have not been run end to end.
 
 ## Known limits
 
