@@ -7,7 +7,8 @@ Command: `docker compose up --build -d`, then `npm run smoke`
 ## Summary
 
 The full stack builds and runs from the repository files and passes all 17 end-to-end
-smoke checks. A load test has not been run yet.
+smoke checks. Load-test results are in
+[benchmarks.md](benchmarks.md).
 
 ## Build
 

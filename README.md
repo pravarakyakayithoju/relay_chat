@@ -167,11 +167,16 @@ instances behind Nginx):
   apply cleanly, including converting a populated `messages` table to partitions,
   and with every Kafka event deliberately delivered twice there was exactly one
   notification and one search row per message (the consumers are idempotent).
+- Load-tested with k6 on a 2-core cloud VM, with two API and two gateway processes
+  behind Nginx: 300 users at 310+ requests per second with a p95 under 120 ms, and
+  live messages reaching 200 connected users with a p95 under 30 ms. The Redis cache
+  removed 68% of the history queries. Every run, including the ones that missed their
+  target, is in [docs/benchmarks.md](docs/benchmarks.md).
 
 **Not yet tested:**
 
-- No load test has been run. [docs/benchmarks.md](docs/benchmarks.md) is an empty
-  log for numbers measured on your own machine.
+- The load tests have not been run against the full Docker Compose stack: Kafka and
+  the background workers were not running when the numbers above were measured.
 - The Kubernetes manifests and the Prometheus/Grafana setup have not been run end to end.
 
 ## Known limits
